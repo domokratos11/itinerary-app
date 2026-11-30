@@ -1,43 +1,52 @@
 "use client";
 
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  CalendarArrowUp,
   Check,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
+  Clock,
   GripVertical,
+  Hourglass,
   Info,
-  SkipForward,
-  Trash2,
+  Lightbulb,
+  MoreHorizontal,
+  Undo2,
 } from "lucide-react";
 
-import { LogCostButton, placePrefill } from "@/components/expense-form";
 import { CategoryBadge, PriorityBadge } from "@/components/tag-badges";
 import { Tip } from "@/components/tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { stopColor } from "@/domain/map-pins";
 import { isDraft } from "@/domain/place-edit";
 import { holidayWarnings, stopWarnings } from "@/domain/plan";
 import type { PlanItem, Place } from "@/domain/schemas";
 import { t } from "@/lib/i18n";
 import { useTrip } from "@/lib/trip-store";
-import { useTripId } from "@/lib/use-trip-id";
 import { cn } from "@/lib/utils";
 
-// One stop of the day plan: a station on the day's line. Closed, it is one
-// row (number, name, tags); opened, it shows its status buttons and actions.
-// The next stop opens by itself, as that is the one to act on.
+// One stop of the day plan: a station on the day's line. A compact card with
+// what helps on the day (the place's hours, how long it takes, a tip for the
+// next stop), a check to mark it visited, and a menu for the rest.
 
 // A row of the line: the rail runs down the left in the city's colour
 // (--day-line, set on the list) and the stop's number sits on it.
@@ -51,15 +60,20 @@ type StopProps = {
   number: number;
   item: PlanItem;
   place: Place | undefined;
+  // Days this stop could move to; used by the phone menu (wide screens drag
+  // it onto the Other days column instead).
   dayOptions: { date: string; label: string }[];
   currentDate: string;
+  // Off the day: the place goes back to the ones waiting.
   onRemove: () => void;
+  // Off the day and the place archived: it leaves the waiting list too.
+  onRemoveAndArchive: () => void;
   onMark: (status: StopOutcome) => void;
   onMoveDay: (date: string) => void;
   onOpenPlace: () => void;
-  // The first stop still planned: it starts opened and is marked "Next".
+  // The first stop still planned: it is marked "Next" and shows a tip.
   isNext: boolean;
-  // On a read-only link: the stop and its map link, nothing to change.
+  // On a read-only link: the stop and its details, nothing to change.
   readOnly: boolean;
 };
 
@@ -108,7 +122,7 @@ export function SortableStop({
   );
 }
 
-// Phones use the up/down buttons instead of dragging.
+// Phones use Move up and Move down in the menu instead of dragging.
 export function StopCard({
   number,
   item,
@@ -116,6 +130,7 @@ export function StopCard({
   dayOptions,
   currentDate,
   onRemove,
+  onRemoveAndArchive,
   onMark,
   onMoveDay,
   onOpenPlace,
@@ -133,223 +148,236 @@ export function StopCard({
   };
 }) {
   const { holidays } = useTrip();
-  const memberTripId = useTripId();
-  const tripId = readOnly ? null : memberTripId;
+  const [choosingDay, setChoosingDay] = useState(false);
   const name = place?.name ?? item.placeId;
-  const finished = item.status === "done" || item.status === "skipped";
-  // Opened or closed by hand wins; otherwise only the next stop is open. A
-  // read-only link has nothing to hide, only the map link.
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const expanded = readOnly || (chosen ?? isNext);
-  const actionsId = useId();
+  const done = item.status === "done";
+  const finished = done || item.status === "skipped";
   const warnings = place
     ? [
         ...stopWarnings(place, item.date, t),
         ...holidayWarnings(place, item.date, holidays, t),
       ]
     : [];
+  const tip = isNext && !finished ? place?.tips[0] : undefined;
+  const canMoveDay = buttons !== undefined && dayOptions.length > 1;
 
   return (
     <div className="relative">
       <span
         aria-hidden
-        className="absolute top-1.5 -left-9 flex size-7 items-center justify-center rounded-full font-heading text-sm font-semibold text-white tabular-nums ring-2 ring-background"
+        className="absolute top-2.5 -left-9 flex size-7 items-center justify-center rounded-full font-heading text-sm font-semibold text-white tabular-nums ring-2 ring-background"
         style={{ backgroundColor: stopColor(item.status) }}
       >
         {number}
       </span>
       <div
         className={cn(
-          "flex flex-col gap-3 rounded-xl",
-          expanded ? "bg-card p-3 shadow-sm ring-1 ring-border" : "py-1.5",
+          "flex items-start gap-2 rounded-xl bg-card p-3 shadow-sm ring-1 ring-border",
+          isNext && !finished && "ring-2 ring-now/60",
           finished && "opacity-70",
         )}
       >
-        <div className="flex items-start gap-2">
-          {handle}
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div
-              className={cn(
-                "text-base leading-snug font-semibold",
-                item.status === "done" && "line-through",
-              )}
-            >
-              {place ? (
-                <button
-                  type="button"
-                  aria-label={t("day.openDetails", { name })}
-                  onClick={onOpenPlace}
-                  className="rounded-sm text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  {name}
-                  <Info
-                    aria-hidden
-                    className="ml-1.5 inline size-4 align-[-0.125em] text-muted-foreground"
-                  />
-                </button>
-              ) : (
-                name
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {isNext && (
-                <Badge className="bg-now text-now-foreground">
-                  {t("home.nextStop")}
-                </Badge>
-              )}
-              {place && (
-                <>
-                  <CategoryBadge category={place.category} />
-                  <PriorityBadge priority={place.priority} />
-                </>
-              )}
-              {finished && (
-                <Badge
-                  variant="secondary"
-                  className={cn(
-                    item.status === "done" && "bg-success/15 text-success",
-                  )}
-                >
-                  {item.status === "done"
-                    ? t("common.done")
-                    : t("common.skipped")}
-                </Badge>
-              )}
-              {place && isDraft(place) && (
-                <Badge variant="outline" className="border-dashed">
-                  {t("common.notResearched")}
-                </Badge>
-              )}
-              {!finished &&
-                warnings.map((warning) => (
-                  <Badge key={warning} variant="destructive">
-                    {warning}
-                  </Badge>
-                ))}
-            </div>
+        {handle}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div
+            className={cn(
+              "text-base leading-snug font-semibold",
+              done && "line-through",
+            )}
+          >
+            {place ? (
+              <button
+                type="button"
+                aria-label={t("day.openDetails", { name })}
+                onClick={onOpenPlace}
+                className="rounded-sm text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                {name}
+                <Info
+                  aria-hidden
+                  className="ml-1.5 inline size-4 align-[-0.125em] text-muted-foreground"
+                />
+              </button>
+            ) : (
+              name
+            )}
           </div>
-          {!readOnly && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-expanded={expanded}
-              aria-controls={actionsId}
-              aria-label={
-                expanded
-                  ? t("day.hideActions", { name })
-                  : t("day.showActions", { name })
-              }
-              className="-my-1 shrink-0 text-muted-foreground"
-              onClick={() => setChosen(!expanded)}
-            >
-              <ChevronDown
-                className={cn("transition-transform", expanded && "rotate-180")}
-              />
-            </Button>
-          )}
-        </div>
-        {expanded && (
-          <div id={actionsId} className="flex flex-wrap items-center gap-2">
-            {!readOnly && (
-              <>
-                <Button
-                  variant={item.status === "done" ? "default" : "outline"}
-                  aria-pressed={item.status === "done"}
-                  aria-label={t("day.wentName", { name })}
-                  className="flex-1 sm:flex-none"
-                  onClick={() => onMark("done")}
-                >
-                  <Check />
-                  {t("day.went")}
-                </Button>
-                <Button
-                  variant={item.status === "skipped" ? "default" : "outline"}
-                  aria-pressed={item.status === "skipped"}
-                  aria-label={t("day.skipName", { name })}
-                  className="flex-1 sm:flex-none"
-                  onClick={() => onMark("skipped")}
-                >
-                  <SkipForward />
-                  {t("day.skip")}
-                </Button>
-                {/* On phones: these two on top, the small actions, then the day. */}
-                <span aria-hidden className="basis-full sm:hidden" />
-              </>
+          <div className="flex flex-wrap gap-1.5">
+            {isNext && (
+              <Badge className="bg-now text-now-foreground">
+                {t("home.nextStop")}
+              </Badge>
             )}
             {place && (
-              <Tip label={t("place.tipOpenInMaps")}>
-                <Button asChild variant="outline" size="sm">
-                  <a
-                    href={place.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink />
-                    {t("common.map")}
-                  </a>
-                </Button>
-              </Tip>
-            )}
-            {buttons && !readOnly && (
               <>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t("day.moveUp")}
-                  disabled={!buttons.canUp}
-                  onClick={buttons.onUp}
-                >
-                  <ChevronUp />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t("day.moveDown")}
-                  disabled={!buttons.canDown}
-                  onClick={buttons.onDown}
-                >
-                  <ChevronDown />
-                </Button>
+                <CategoryBadge category={place.category} />
+                <PriorityBadge priority={place.priority} />
               </>
             )}
-            {dayOptions.length > 1 && !readOnly && (
-              <Select value={currentDate} onValueChange={onMoveDay}>
-                <SelectTrigger
-                  size="sm"
-                  className="order-last w-full sm:order-none sm:w-44"
-                >
-                  <SelectValue placeholder={t("common.moveTo")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {dayOptions.map((d) => (
-                    <SelectItem key={d.date} value={d.date}>
-                      {d.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {place && tripId && (
-              <LogCostButton
-                tripId={tripId}
-                prefill={{ ...placePrefill(place), date: item.date }}
-                className="ml-auto"
-              />
-            )}
-            {!readOnly && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("day.remove")}
-                className={cn(!(place && tripId) && "ml-auto")}
-                onClick={onRemove}
+            {finished && (
+              <Badge
+                variant="secondary"
+                className={cn(done && "bg-success/15 text-success")}
               >
-                <Trash2 />
-              </Button>
+                {done ? t("common.done") : t("common.skipped")}
+              </Badge>
             )}
+            {place && isDraft(place) && (
+              <Badge variant="outline" className="border-dashed">
+                {t("common.notResearched")}
+              </Badge>
+            )}
+            {!finished &&
+              warnings.map((warning) => (
+                <Badge key={warning} variant="destructive">
+                  {warning}
+                </Badge>
+              ))}
+          </div>
+          {place && (place.openingHours || place.durationMin !== null) && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {place.openingHours && (
+                <span
+                  className="flex min-w-0 items-center gap-1.5"
+                  title={place.openingHours}
+                >
+                  <Clock className="size-3.5 shrink-0" aria-hidden />
+                  <span className="sr-only">{t("common.openingHours")}: </span>
+                  <span className="truncate">{place.openingHours}</span>
+                </span>
+              )}
+              {place.durationMin !== null && (
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <Hourglass className="size-3.5 shrink-0" aria-hidden />
+                  <span className="sr-only">{t("common.timeNeeded")}: </span>
+                  {t("common.minutes", { minutes: place.durationMin })}
+                </span>
+              )}
+            </div>
+          )}
+          {tip && (
+            <p className="flex gap-1.5 text-sm text-muted-foreground">
+              <Lightbulb
+                className="mt-0.5 size-3.5 shrink-0 text-now"
+                aria-hidden
+              />
+              <span className="line-clamp-2">{tip}</span>
+            </p>
+          )}
+        </div>
+        {!readOnly && (
+          <div className="-my-1 -mr-1 flex shrink-0 items-center gap-1">
+            <Tip label={t("day.wentName", { name })}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-pressed={done}
+                aria-label={t("day.wentName", { name })}
+                className={cn(
+                  "size-11 rounded-full md:size-9",
+                  done &&
+                    "border-success bg-success text-white hover:bg-success/90 hover:text-white dark:border-success dark:bg-success dark:hover:bg-success/90",
+                )}
+                onClick={() => onMark("done")}
+              >
+                <Check />
+              </Button>
+            </Tip>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("day.stopMenu", { name })}
+                  className="size-11 text-muted-foreground md:size-9"
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                {buttons && (
+                  <>
+                    <DropdownMenuItem
+                      disabled={!buttons.canUp}
+                      onSelect={buttons.onUp}
+                    >
+                      <ArrowUp />
+                      {t("day.moveUp")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!buttons.canDown}
+                      onSelect={buttons.onDown}
+                    >
+                      <ArrowDown />
+                      {t("day.moveDown")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {canMoveDay && (
+                  <DropdownMenuItem onSelect={() => setChoosingDay(true)}>
+                    <CalendarArrowUp />
+                    {t("day.moveToDay")}
+                  </DropdownMenuItem>
+                )}
+                {(buttons || canMoveDay) && <DropdownMenuSeparator />}
+                <DropdownMenuItem onSelect={onRemove} className="items-start">
+                  <Undo2 className="mt-0.5" />
+                  <span className="flex flex-col">
+                    {t("day.removeFromDay")}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("day.removeFromDayHint")}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+                {place && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={onRemoveAndArchive}
+                    className="items-start"
+                  >
+                    <Archive className="mt-0.5" />
+                    <span className="flex flex-col">
+                      {t("day.removeArchive")}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {t("day.removeArchiveHint")}
+                      </span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>
+      {canMoveDay && (
+        <Drawer open={choosingDay} onOpenChange={setChoosingDay}>
+          <DrawerContent className="max-h-[70dvh]">
+            <DrawerHeader className="text-left">
+              <DrawerTitle>{t("day.moveToDay")}</DrawerTitle>
+              <DrawerDescription>
+                {t("misc.chooseDayFor", { name })}
+              </DrawerDescription>
+            </DrawerHeader>
+            <ul className="flex flex-col gap-1 overflow-y-auto px-4 pb-6">
+              {dayOptions.map((d) => (
+                <li key={d.date}>
+                  <Button
+                    variant={d.date === currentDate ? "secondary" : "ghost"}
+                    className="h-11 w-full justify-start"
+                    disabled={d.date === currentDate}
+                    onClick={() => {
+                      setChoosingDay(false);
+                      onMoveDay(d.date);
+                    }}
+                  >
+                    {d.label}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </DrawerContent>
+        </Drawer>
+      )}
     </div>
   );
 }

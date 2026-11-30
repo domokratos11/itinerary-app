@@ -115,15 +115,14 @@ describe("the + in the day's line", () => {
     expect(plusButtons()).toHaveLength(0);
   });
 
-  it("is a 44px target on phones and quiet from lg", () => {
+  it("is the whole gap row, 44px tall on phones, with the + always shown", () => {
     dayPlan();
     const button = plusButtons()[0];
-    expect(button.className).toContain("size-11");
-    expect(button.className).toContain("md:size-7");
-    expect(button.firstElementChild?.className).toContain("lg:opacity-60");
-    expect(button.firstElementChild?.className).toContain(
-      "lg:group-hover/plus:opacity-100",
-    );
+    expect(button.className).toContain("inset-0");
+    expect(button.parentElement?.className).toContain("h-11");
+    const circle = button.firstElementChild?.className ?? "";
+    expect(circle).not.toContain("opacity-60");
+    expect(circle).toContain("group-hover/plus:bg-primary");
   });
 });
 
