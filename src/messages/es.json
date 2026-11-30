@@ -223,14 +223,15 @@
     "dragToReorder": "Arrastra para reordenar",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "remove": "Quitar",
-    "went": "Fuimos",
     "wentName": "Fuimos a {name}",
-    "skip": "Omitir",
-    "skipName": "Omitir {name}",
+    "stopMenu": "Más opciones de {name}",
+    "moveToDay": "Mover a otro día",
+    "removeFromDay": "Quitar de este día",
+    "removeFromDayHint": "Vuelve a los lugares por colocar.",
+    "removeArchive": "Quitar y archivar el lugar",
+    "removeArchiveHint": "También sale de los lugares por colocar. Puedes restaurarlo en Ajustes > Lugares.",
+    "removedArchived": "Se quitó {name} y se archivó",
     "openDetails": "Ver los detalles de {name}",
-    "showActions": "Mostrar las acciones de {name}",
-    "hideActions": "Ocultar las acciones de {name}",
     "removed": "Se quitó del plan",
     "fullDay": "Día completo",
     "fullDayDescription": "Cada tramo, a un toque.",
@@ -1179,6 +1180,13 @@
     "addedPlace": "Se añadió {name} como parada nueva"
   },
   "changelog": {
+    "d20261129": {
+      "stopCards": "Tarjetas de parada más simples en el plan del día: una casilla para marcar la visita, un menú para lo demás, y el horario del lugar, el tiempo necesario y un consejo para la siguiente parada.",
+      "addHere": "El + entre paradas siempre se ve, y se puede hacer clic en todo el espacio entre ellas.",
+      "removeArchive": "El menú de una parada permite quitarla del día o también archivar el lugar, para que salga de los lugares por colocar.",
+      "paletteNames": "Los nombres de los temas de color caben en sus botones en la hoja de cuenta.",
+      "photos": "Los lugares muestran como máximo cinco fotos de Google, para no pasar del límite gratuito de fotos."
+    },
     "d20261124": {
       "food": "Nueva página Comida en Varios: para cada ciudad, lugares para comer investigados por categoría (especialidad local, sushi, kaiten sushi, ramen, comida callejera, cafés, postres), cada uno se abre en Google Maps y aparece en el mapa, con tus propios lugares, estrellas y categorías."
     },

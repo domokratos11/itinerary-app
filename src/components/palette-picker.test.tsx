@@ -33,10 +33,10 @@ describe("PalettePicker", () => {
     expect(localStorage.getItem("palette")).toBe("pine");
   });
 
-  it("is two by two on a phone and one row from lg", () => {
+  it("stays two by two at every width, so long names fit the sheet", () => {
     render(<PalettePicker />);
     const group = screen.getByRole("radiogroup", { name: "Colour theme" });
     expect(group.className).toContain("grid-cols-2");
-    expect(group.className).toContain("lg:grid-cols-4");
+    expect(group.className).not.toContain("lg:grid-cols-4");
   });
 });

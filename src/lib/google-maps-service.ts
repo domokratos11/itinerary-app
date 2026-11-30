@@ -17,7 +17,8 @@ import type { LatLng } from "@/lib/geo";
 import { mapsConfig } from "@/lib/maps.config";
 
 const READY_CALLBACK = "__itineraryMapsReady";
-const MAX_PHOTOS = 10;
+// Each photo shown is billed, so a place offers at most five.
+const MAX_PHOTOS = 5;
 const PHOTO_WIDTH = 800;
 const TOKYO: LatLng = { lat: 35.6812, lng: 139.7671 };
 

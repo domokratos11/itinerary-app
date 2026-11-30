@@ -20,8 +20,9 @@ const NAME = {
   plum: "theme.palettePlum",
 } as const;
 
-// Picks the colour family of this device: two by two on a phone, one row from
-// lg. It sits beside the Light/Dark button, which picks the mode.
+// Picks the colour family of this device, two by two at every width: the
+// Account sheet is narrow, and longer names ("Ciruela") need the room. It sits
+// beside the Light/Dark button, which picks the mode.
 export function PalettePicker() {
   const palette = usePalette();
   return (
@@ -35,21 +36,21 @@ export function PalettePicker() {
         if (PALETTES.includes(value as Palette)) setPalette(value as Palette);
       }}
       aria-label={t("theme.palette")}
-      className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4"
+      className="grid w-full grid-cols-2 gap-2"
     >
       {PALETTES.map((id) => (
         <ToggleGroupItem
           key={id}
           value={id}
           aria-label={t(NAME[id])}
-          className="justify-start gap-2"
+          className="min-w-0 justify-start gap-2"
         >
           <span
             aria-hidden
             className="size-3.5 shrink-0 rounded-full border border-border"
             style={{ backgroundColor: SWATCH[id] }}
           />
-          {t(NAME[id])}
+          <span className="min-w-0 truncate">{t(NAME[id])}</span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

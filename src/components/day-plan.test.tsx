@@ -1,11 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DayPlan } from "@/components/day-plan";
 import { testPlace } from "@/domain/test-place";
 import { newPlanItem } from "@/domain/plan";
 import { useAuthStore } from "@/lib/auth-store";
-import { updateItem } from "@/lib/plan-actions";
+import { removeItem, updateItem } from "@/lib/plan-actions";
+import { archiveRecord } from "@/lib/trip-actions";
 import { usePlanStore } from "@/lib/plan-store";
 import { useTripStore } from "@/lib/trip-store";
 import { fixtureTrip } from "@/test/fixture-trip";
@@ -25,9 +27,13 @@ vi.mock("@/lib/trip-repository-instance", () => ({ tripRepository: {} }));
 vi.mock("@/lib/plan-actions", () => ({
   addPlaceAt: vi.fn(),
   placeItem: vi.fn(),
-  removeItem: vi.fn(),
-  restoreItem: vi.fn(),
+  removeItem: vi.fn(() => Promise.resolve()),
+  restoreItem: vi.fn(() => Promise.resolve()),
   updateItem: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/lib/trip-actions", () => ({
+  archiveRecord: vi.fn(() => Promise.resolve()),
+  saveRecord: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/components/trip-map", () => ({
   TripMap: ({
@@ -151,15 +157,6 @@ describe("a stop in the day's plan", () => {
     expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
   });
 
-  it.each([
-    ["We went to Ueno Zoo", "done"],
-    ["Skip Ueno Zoo", "skipped"],
-  ])("marks it with %s", (name, status) => {
-    dayPlan();
-    fireEvent.click(screen.getByRole("button", { name }));
-    expect(updateItem).toHaveBeenLastCalledWith("trip-1", stop, { status });
-  });
-
   it("shows waiting places on the map only when asked", () => {
     dayPlan();
     fireEvent.click(screen.getByRole("radio", { name: "Map" }));
@@ -217,13 +214,26 @@ describe("a stop in the day's plan", () => {
     expect(screen.getByText("From Sample Hotel")).toBeInTheDocument();
   });
 
-  it("goes back to planned when the same button is tapped again", () => {
+  it("marks it as visited with the check", () => {
+    dayPlan();
+    fireEvent.click(
+      screen.getByRole("button", { name: "We went to Ueno Zoo" }),
+    );
+    expect(updateItem).toHaveBeenLastCalledWith("trip-1", stop, {
+      status: "done",
+    });
+  });
+
+  it("has no skip, map or day picker on the card", () => {
+    dayPlan();
+    expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Map" })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("goes back to planned when the check is tapped again", () => {
     usePlanStore.setState({ items: [{ ...stop, status: "done" }] });
     dayPlan();
-    // A finished stop is closed; its buttons are one tap away.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show the actions for Ueno Zoo" }),
-    );
     const went = screen.getByRole("button", { name: "We went to Ueno Zoo" });
     expect(went).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(went);
@@ -234,41 +244,53 @@ describe("a stop in the day's plan", () => {
     );
   });
 
-  it("opens the next stop by itself and keeps the others closed", () => {
-    usePlanStore.setState({
-      items: [
-        { ...stop, status: "done" },
-        { ...stop, id: "stop-castle", placeId: castle.id, order: "a1" },
-      ],
+  it("shows the place's hours, time needed and, on the next stop, a tip", () => {
+    useTripStore.setState({
+      data: {
+        ...fixtureTrip,
+        places: [
+          {
+            ...place,
+            openingHours: "9:30-17:00, closed Mondays",
+            durationMin: 90,
+            tips: ["Go early for the pandas."],
+          },
+          castle,
+          market,
+        ],
+      },
     });
     dayPlan();
-    const name = castle.name;
-    expect(
-      screen.getByRole("button", { name: `We went to ${name}` }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: `Hide the actions for ${name}` }),
-    ).toHaveAttribute("aria-expanded", "true");
-    expect(
-      screen.queryByRole("button", { name: "We went to Ueno Zoo" }),
-    ).toBeNull();
+    expect(screen.getByText("9:30-17:00, closed Mondays")).toBeInTheDocument();
+    expect(screen.getByText("90 min")).toBeInTheDocument();
+    expect(screen.getByText("Go early for the pandas.")).toBeInTheDocument();
     expect(screen.getByText("Next stop")).toBeInTheDocument();
   });
 
-  it("closes an open stop and opens it again", () => {
+  it("removes it from the day or archives the place from its menu", async () => {
+    const user = userEvent.setup();
     dayPlan();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Hide the actions for Ueno Zoo" }),
-    );
+    await user.click(screen.getByRole("button", { name: "More for Ueno Zoo" }));
     expect(
-      screen.queryByRole("button", { name: "We went to Ueno Zoo" }),
-    ).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show the actions for Ueno Zoo" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "We went to Ueno Zoo" }),
+      screen.getByRole("menuitem", { name: /Move to another day/ }),
     ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("menuitem", { name: /Remove and archive the place/ }),
+    );
+    expect(removeItem).toHaveBeenLastCalledWith("trip-1", stop);
+    expect(archiveRecord).toHaveBeenLastCalledWith(
+      "trip-1",
+      "places",
+      expect.objectContaining({ id: "zoo" }),
+      "archived Ueno Zoo",
+    );
+
+    await user.click(screen.getByRole("button", { name: "More for Ueno Zoo" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: /Remove from this day/ }),
+    );
+    expect(removeItem).toHaveBeenCalledTimes(2);
+    expect(archiveRecord).toHaveBeenCalledTimes(1);
   });
 });
 

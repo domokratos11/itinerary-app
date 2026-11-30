@@ -13,6 +13,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: null,
+    date: "2026-11-29",
+    items: [
+      "changelog.d20261129.stopCards",
+      "changelog.d20261129.addHere",
+      "changelog.d20261129.removeArchive",
+      "changelog.d20261129.paletteNames",
+      "changelog.d20261129.photos",
+    ],
+  },
+  {
     version: "1.0.23",
     date: "2026-11-25",
     items: ["changelog.d20261124.food"],

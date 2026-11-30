@@ -2,14 +2,14 @@
 
 import { Plus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// The small round + in a gap of the day's line, on the rail. It opens the
-// quick add sheet for exactly that gap. On phones it's always visible with a
-// 44px touch target; from lg it's quiet until hovered or focused. It stays in
-// the layout (just hidden) while a stop is dragged, so nothing jumps.
+// A gap of the day's line, between two stops: the whole row is one button
+// that opens the quick add sheet for exactly that gap, so there's no small
+// target to aim at. A round + sits on the rail and is always fully shown; on
+// hover or focus it fills in and, from md, says what it does. It stays in the
+// layout (just hidden) while a stop is dragged, so nothing jumps.
 export function GapRow({
   onAdd,
   hidden,
@@ -29,20 +29,26 @@ export function GapRow({
         hidden && "invisible",
       )}
     >
-      <Button
+      <button
         type="button"
-        variant="ghost"
         aria-label={t("quickAdd.addHere")}
         onClick={onAdd}
-        className="group/plus absolute top-1/2 -left-2 size-11 -translate-y-1/2 rounded-full p-0 hover:bg-transparent md:left-0 md:size-7"
+        className="group/plus absolute inset-0 flex w-full cursor-pointer items-center gap-2 rounded-md text-left outline-none"
       >
         <span
           aria-hidden
-          className="flex size-7 items-center justify-center rounded-full border bg-background text-foreground shadow-xs transition-opacity md:size-6 lg:text-muted-foreground lg:opacity-60 lg:group-hover/plus:opacity-100 lg:group-focus-visible/plus:opacity-100"
+          className="relative flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/50 bg-background text-primary shadow-xs group-hover/plus:border-primary group-hover/plus:bg-primary group-hover/plus:text-primary-foreground group-focus-visible/plus:border-primary group-focus-visible/plus:bg-primary group-focus-visible/plus:text-primary-foreground group-focus-visible/plus:ring-2 group-focus-visible/plus:ring-ring md:ml-0.5 md:size-6"
         >
           <Plus className="size-4" />
         </span>
-      </Button>
+        <span
+          aria-hidden
+          className="hidden items-center gap-2 text-xs font-medium text-primary opacity-0 group-hover/plus:opacity-100 group-focus-visible/plus:opacity-100 md:flex md:flex-1"
+        >
+          {t("quickAdd.addHere")}
+          <span className="h-px flex-1 border-t border-dashed border-primary/50" />
+        </span>
+      </button>
     </li>
   );
 }

@@ -16,7 +16,7 @@ import { LIST_ID, parseDragId } from "@/components/day-side-panel";
 import type { StopOutcome } from "@/components/day-plan-stop";
 import { planDrop, type DragSource, type DropTarget } from "@/domain/drop";
 import { itemsForDay } from "@/domain/plan";
-import type { City, Place, PlanItem } from "@/domain/schemas";
+import type { City, PlaceRecord, PlanItem } from "@/domain/schemas";
 import { formatDayLabel } from "@/lib/format-day";
 import { t } from "@/lib/i18n";
 import {
@@ -26,6 +26,7 @@ import {
   restoreItem,
   updateItem,
 } from "@/lib/plan-actions";
+import { archiveRecord, saveRecord } from "@/lib/trip-actions";
 import type { useTripDays } from "@/lib/trip-store";
 
 type Options = {
@@ -34,7 +35,7 @@ type Options = {
   date: string;
   items: PlanItem[];
   stops: PlanItem[];
-  placesById: Map<string, Place>;
+  placesById: Map<string, PlaceRecord>;
   citiesById: Map<string, City>;
   tripDays: ReturnType<typeof useTripDays>;
 };
@@ -216,6 +217,42 @@ export function useDayPlanActions({
     });
   }
 
+  // For a place added by mistake or not wanted after all: off the day, and
+  // the place archived so it leaves the ones waiting too. Undo brings back
+  // both; Settings > Places can also restore the place later.
+  function removeAndArchive(item: PlanItem) {
+    if (!tripId) return;
+    const place = placesById.get(item.placeId);
+    if (!place) return remove(item);
+    const id = tripId;
+    Promise.all([
+      removeItem(id, item),
+      archiveRecord(
+        id,
+        "places",
+        place,
+        t("activity.archivedPlace", { name: place.name }),
+      ),
+    ]).catch(() => toast.error(t("common.refused")));
+    toast(t("day.removedArchived", { name: place.name }), {
+      action: {
+        label: t("common.undo"),
+        onClick: () =>
+          undo(
+            Promise.all([
+              restoreItem(id, item),
+              saveRecord(
+                id,
+                "places",
+                place,
+                t("activity.restoredPlace", { name: place.name }),
+              ),
+            ]).then(() => undefined),
+          ),
+      },
+    });
+  }
+
   // Tapping the status a stop already has takes it back to planned.
   function mark(item: PlanItem, status: StopOutcome) {
     if (!tripId) return;
@@ -233,6 +270,7 @@ export function useDayPlanActions({
     stepBy,
     moveToDay,
     remove,
+    removeAndArchive,
     mark,
   };
 }

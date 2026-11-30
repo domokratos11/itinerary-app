@@ -223,14 +223,15 @@
     "dragToReorder": "Drag to reorder",
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "remove": "Remove",
-    "went": "Went",
     "wentName": "We went to {name}",
-    "skip": "Skip",
-    "skipName": "Skip {name}",
+    "stopMenu": "More for {name}",
+    "moveToDay": "Move to another day",
+    "removeFromDay": "Remove from this day",
+    "removeFromDayHint": "It goes back to the places waiting.",
+    "removeArchive": "Remove and archive the place",
+    "removeArchiveHint": "It leaves the places waiting too. Restore it in Settings > Places.",
+    "removedArchived": "Removed {name} and archived it",
     "openDetails": "See the details of {name}",
-    "showActions": "Show the actions for {name}",
-    "hideActions": "Hide the actions for {name}",
     "removed": "Removed from the plan",
     "fullDay": "Full day",
     "fullDayDescription": "Every leg, one tap each.",
@@ -1179,6 +1180,13 @@
     "addedPlace": "Added {name} as a new stop"
   },
   "changelog": {
+    "d20261129": {
+      "stopCards": "Simpler stop cards in the day plan: a check to mark a visit, a menu for the rest, and the place's hours, time needed and a tip for the next stop.",
+      "addHere": "The + between stops is always visible, and the whole gap between them can be clicked.",
+      "removeArchive": "A stop's menu can remove it from the day or also archive the place, so it leaves the places waiting.",
+      "paletteNames": "Colour theme names fit their buttons in the Account sheet.",
+      "photos": "Places show at most five Google photos, to stay within the free photo allowance."
+    },
     "d20261124": {
       "food": "New Food page under Miscellaneous: for each city, researched places to eat by category (local specialty, sushi, kaiten sushi, ramen, street food, cafés, desserts), each opening in Google Maps and shown on the map, with your own spots, stars and categories."
     },

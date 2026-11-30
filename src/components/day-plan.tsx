@@ -154,6 +154,7 @@ export function DayPlan(props: Props) {
     stepBy,
     moveToDay,
     remove,
+    removeAndArchive,
     mark,
   } = useDayPlanActions({
     tripId,
@@ -482,6 +483,7 @@ export function DayPlan(props: Props) {
                         dayOptions={dayOptionsFor(row.place?.cityId)}
                         currentDate={props.date}
                         onRemove={() => remove(row.item)}
+                        onRemoveAndArchive={() => removeAndArchive(row.item)}
                         onMark={(status) => mark(row.item, status)}
                         onMoveDay={(d) => moveToDay(row.item, d)}
                         onOpenPlace={() => setOpenPlaceId(row.item.placeId)}
@@ -548,6 +550,7 @@ export function DayPlan(props: Props) {
                     dayOptions={dayOptionsFor(row.place?.cityId)}
                     currentDate={props.date}
                     onRemove={() => remove(row.item)}
+                    onRemoveAndArchive={() => removeAndArchive(row.item)}
                     onMark={(status) => mark(row.item, status)}
                     onMoveDay={(d) => moveToDay(row.item, d)}
                     onOpenPlace={() => setOpenPlaceId(row.item.placeId)}
